@@ -129,12 +129,6 @@ jobs:
           choco upgrade llvm ninja -y
           echo "PATH=C:\Program Files\LLVM\bin;$env:PATH" >> $env:GITHUB_ENV
 
-      # volk loads the driver at run time, so the headers are enough to build.
-      - name: Get Vulkan headers
-        run: |
-          git clone --depth 1 -b vulkan-sdk-1.4.363.0 https://github.com/KhronosGroup/Vulkan-Headers.git "$env:RUNNER_TEMP\Vulkan-Headers"
-          echo "VULKAN_SDK=$env:RUNNER_TEMP\Vulkan-Headers" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-
       - name: Configure
         run: cmake --preset IAVis-x64-windows-clang
 

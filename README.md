@@ -28,7 +28,9 @@ IAVis has no stable API yet, so pin a commit. On macOS, only the core library is
 
 ### 3D with Vulkan
 
-You need CMake 3.28 or newer, Clang 21 or newer, the Vulkan headers, and a GPU with Vulkan 1.3.
+In a project made with `auxid new`, `auxid add package iavis` is all it takes. Otherwise:
+
+You need CMake 3.28 or newer, Clang 21 or newer, and a GPU with Vulkan 1.3.
 
 ```cmake
 cmake_minimum_required(VERSION 3.28)

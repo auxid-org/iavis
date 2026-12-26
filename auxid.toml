@@ -24,5 +24,6 @@ exclude = [
     "_deps/spirv-tools-src/",
     "_deps/stb_cmake-src/",
     "_deps/volk-src/",
+    "_deps/vulkan-headers-src/",
     "_deps/vulkanmemoryallocator-src/",
 ]

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IAVis GUI</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0f141f; color: #e5e7eb; font-family: system-ui, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; }
+    #status { position: fixed; left: 16px; bottom: 16px; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="status">Starting…</div>
+  <script type="module">
+    import { attachGui, findGraphicsApi, loadWasmModule, watchCanvasSize } from "./iavis-canvas.js";
+
+    const canvas = document.getElementById("canvas");
+    // ?api=webgl2 shows what a browser without WebGPU gets, and ?still does not turn the cube.
+    const query = new URLSearchParams(location.search);
+    const api = query.get("api") ?? (await findGraphicsApi());
+    if (!api) {
+      document.getElementById("status").textContent = "This browser has neither WebGPU nor WebGL 2.";
+      throw new Error("no graphics API");
+    }
+    const mod = await loadWasmModule("gui-example", new URL(`./iavis-${api}-gui.mjs`, import.meta.url).href, { canvas });
+    globalThis.example = mod;
+    watchCanvasSize(canvas, (fbW, fbH, cssW, cssH, dpr) => mod._example_resize(fbW, fbH, dpr));
+    mod._example_start(/Mac|iPhone|iPad/.test(navigator.platform) ? 1 : 0, query.has("still") ? 0 : 1);
+    attachGui(mod, canvas);
+  </script>
+</body>
+</html>

@@ -104,3 +104,42 @@ if (IAVis_BUILD_3D)
         target_compile_definitions(IAVis PRIVATE IAVIS_BACKEND_WEBGPU=1)
     endif ()
 endif ()
+
+# -----------------------------------------------------------------------------
+# IAVisGui: Dear ImGui on top of a 3D scene, with the same three APIs
+# -----------------------------------------------------------------------------
+if (IAVis_BUILD_GUI)
+    add_library(IAVisImGui STATIC
+            "${imgui_SOURCE_DIR}/imgui.cpp"
+            "${imgui_SOURCE_DIR}/imgui_demo.cpp"
+            "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+            "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+            "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+    )
+    target_include_directories(IAVisImGui SYSTEM PUBLIC "${imgui_SOURCE_DIR}")
+    # Index 65535 of 16 bits has a meaning of its own in WebGL 2.
+    target_compile_definitions(IAVisImGui PUBLIC "ImDrawIdx=unsigned int" IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
+    set_target_properties(IAVisImGui PROPERTIES CXX_SCAN_FOR_MODULES OFF)
+    if (EMSCRIPTEN)
+        # Threads or not, as libauxid, or the linker refuses.
+        target_compile_options(IAVisImGui PRIVATE $<$<BOOL:${AUXID_WASM_THREADS}>:-pthread>)
+    endif ()
+
+    add_library(IAVisGui STATIC cpp/gui.cpp)
+    add_library(IAVis::Gui ALIAS IAVisGui)
+    target_sources(IAVisGui
+            PUBLIC FILE_SET iavis_gui_modules TYPE CXX_MODULES
+            BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+            FILES modules/iavis-gui.cppm
+    )
+    set_target_properties(IAVisGui PROPERTIES CXX_SCAN_FOR_MODULES ON)
+    target_link_libraries(IAVisGui PUBLIC IAVis IAVisImGui)
+    if (EMSCRIPTEN)
+        target_sources(IAVisGui PRIVATE cpp/gui_web.cpp)
+        if (IAGHI_BACKEND STREQUAL "WEBGL2")
+            target_compile_definitions(IAVisGui PRIVATE IAVIS_BACKEND_WEBGL2=1)
+        else ()
+            target_compile_definitions(IAVisGui PRIVATE IAVIS_BACKEND_WEBGPU=1)
+        endif ()
+    endif ()
+endif ()

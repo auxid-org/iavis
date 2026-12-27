@@ -123,6 +123,16 @@ namespace iavis
     });
   }
 
+  auto Context::share() const -> Context
+  {
+    return Context(m_state);
+  }
+
+  auto Context::device() -> iaghi::Device &
+  {
+    return use(m_state).device;
+  }
+
   auto Context::resize(u32 width, u32 height) -> Result<void>
   {
     return use(m_state).device.resize(width, height);

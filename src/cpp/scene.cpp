@@ -555,7 +555,7 @@ namespace iavis
     frame.barrier(after);
   }
 
-  auto Scene::State::draw_picture(iaghi::Frame &frame) const -> void
+  auto Scene::State::begin_picture(iaghi::Frame &frame) const -> void
   {
     const ContextState &shared = look_at_state(context);
     const Color &color = shared.background;
@@ -565,10 +565,15 @@ namespace iavis
     frame.bind_descriptor_table(0, table);
     frame.bind_descriptor_table(1, shared.renderer.frame_table);
     draw_batches(frame, true);
-    frame.end_render_pass();
   }
 
   auto Scene::draw() -> Result<bool>
+  {
+    return draw_with([](iaghi::Frame &) -> Result<void> { return {}; });
+  }
+
+  auto Scene::draw_recorded(void *function, auto (*record)(void *function, iaghi::Frame &frame)->Result<void>)
+      -> Result<bool>
   {
     m_state->update_order();
     auto begun = AU_TRY(use(m_state->context).device.begin_frame());
@@ -581,7 +586,10 @@ namespace iavis
     }
     AU_TRY_DISCARD(m_state->write_instances());
     m_state->draw_shadows(frame);
-    m_state->draw_picture(frame);
+    m_state->begin_picture(frame);
+    // SAFETY: the caller promises that they belong together.
+    AU_UNSAFE AU_TRY_DISCARD(record(function, frame));
+    frame.end_render_pass();
     AU_TRY_DISCARD(std::move(frame).end());
     return true;
   }

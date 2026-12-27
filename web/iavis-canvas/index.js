@@ -256,3 +256,159 @@ export function withCString(module, text, fn, { alloc = module._malloc, free = m
     free(ptr);
   }
 }
+
+/**
+ * Connects an iavis::Gui, on which the program has called connect_to_page(), to `canvas`: pointers, wheel, keys, text
+ * (also of input methods and touch keyboards), the clipboard and the cursor. The module needs the runtime methods
+ * stringToUTF8, lengthBytesUTF8 and UTF8ToString. Returns a detach function.
+ *
+ * The size is not part of it: give the scale of the GUI to the program with what else watchCanvasSize() says.
+ */
+export function attachGui(module, canvas) {
+  const say = (name, text, ...more) => withCString(module, text, (ptr) => module[`_iavis_gui_${name}`](ptr, ...more));
+  const on = [];
+  const listen = (target, type, fn, opts) => {
+    target.addEventListener(type, fn, opts);
+    on.push([target, type, fn, opts]);
+  };
+
+  // A canvas gets no text, so an invisible field has the focus instead.
+  const field = document.createElement('textarea');
+  field.setAttribute('aria-hidden', 'true');
+  field.tabIndex = -1;
+  field.autocapitalize = 'off';
+  field.autocomplete = 'off';
+  field.spellcheck = false;
+  // 16 px, or phones zoom in on it.
+  field.style.cssText =
+    'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;font-size:16px;pointer-events:none';
+  document.body.append(field);
+  const setKeyboard = () => {
+    // Phones show their keyboard only for a field that wants text.
+    field.inputMode = module._iavis_gui_uses_text() ? 'text' : 'none';
+  };
+
+  const move = (e) => {
+    const r = canvas.getBoundingClientRect();
+    module._iavis_gui_move_pointer(e.clientX - r.left, e.clientY - r.top);
+  };
+  // DOM: left 0, middle 1, right 2. PointerButton: left 0, right 1, middle 2.
+  const buttonOf = (e) => [0, 2, 1][e.button] ?? -1;
+  let held = null;
+  const release = (e) => {
+    if (held !== null && e.pointerId !== held) return;
+    held = null;
+    move(e);
+    module._iavis_gui_press_pointer(buttonOf(e), 0);
+    // A finger that is gone points at nothing.
+    if (e.pointerType === 'touch') module._iavis_gui_remove_pointer();
+    setKeyboard();
+    field.focus({ preventScroll: true });
+  };
+  listen(canvas, 'pointerdown', (e) => {
+    if (held !== null && held !== e.pointerId) return;
+    e.preventDefault();
+    held = e.pointerId;
+    canvas.setPointerCapture?.(e.pointerId);
+    move(e);
+    module._iavis_gui_press_pointer(buttonOf(e), 1);
+    field.focus({ preventScroll: true });
+  });
+  listen(canvas, 'pointermove', (e) => {
+    if (held !== null && held !== e.pointerId) return;
+    move(e);
+    // A second button of a mouse comes as a move too.
+    if (e.button >= 0) module._iavis_gui_press_pointer(buttonOf(e), e.buttons & [1, 4, 2][e.button] ? 1 : 0);
+  });
+  listen(canvas, 'pointerup', release);
+  listen(canvas, 'pointercancel', release);
+  listen(canvas, 'pointerleave', () => {
+    if (held === null) module._iavis_gui_remove_pointer();
+  });
+  listen(canvas, 'contextmenu', (e) => e.preventDefault());
+  listen(
+    canvas,
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      // To steps of a wheel, from pixels, lines or pages.
+      const step = [100, 3, 1][e.deltaMode] ?? 100;
+      module._iavis_gui_turn_wheel(-e.deltaX / step, -e.deltaY / step);
+    },
+    { passive: false }
+  );
+
+  // Letters are where the layout of the keyboard has them, and the rest is where it is on the keyboard.
+  const codeOf = (e) => (/^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.code);
+  const isShortcut = (e) => (e.ctrlKey || e.metaKey) && !e.altKey;
+  // Safari takes a text for the clipboard only while a key is handled, but Dear ImGui copies in its next picture.
+  let promised = null;
+  const keep = () => {
+    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') return;
+    promised?.reject(new Error('copied again'));
+    const text = new Promise((resolve, reject) => {
+      promised = { resolve, reject, until: performance.now() + 500 };
+    });
+    const item = new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) });
+    navigator.clipboard.write([item]).catch(() => {});
+    text.catch(() => {});
+  };
+  listen(field, 'keydown', (e) => {
+    if (e.isComposing) return;
+    const code = codeOf(e);
+    // The browser says what to paste in an event of its own.
+    if (isShortcut(e) && code === 'KeyV') return;
+    if (isShortcut(e) && (code === 'KeyC' || code === 'KeyX')) keep();
+    say('press_key', code, 1);
+    // The text comes with 'input'. Reloading and the tools of the browser stay with the browser.
+    const isText = e.key.length === 1 && !isShortcut(e);
+    if (!isText && !/^F\d+$/.test(e.key) && e.key !== 'Process' && !(isShortcut(e) && /^Key[RTWNLQ]$/.test(code)))
+      e.preventDefault();
+  });
+  listen(field, 'keyup', (e) => {
+    if (!(isShortcut(e) && codeOf(e) === 'KeyV')) say('press_key', codeOf(e), 0);
+  });
+  const takeText = () => {
+    const text = field.value;
+    field.value = '';
+    if (text) say('type_text', text);
+  };
+  listen(field, 'input', (e) => {
+    if (!e.isComposing) takeText();
+  });
+  listen(field, 'compositionend', takeText);
+  listen(field, 'paste', (e) => {
+    e.preventDefault();
+    const text = e.clipboardData?.getData('text/plain');
+    if (text) say('paste', text);
+  });
+  listen(field, 'focus', () => module._iavis_gui_set_has_focus(1));
+  listen(field, 'blur', () => module._iavis_gui_set_has_focus(0));
+
+  // What the GUI wants to say.
+  let cursor = '';
+  let raf = 0;
+  const look = () => {
+    raf = requestAnimationFrame(look);
+    const wanted = module.UTF8ToString(module._iavis_gui_cursor());
+    if (wanted !== cursor) canvas.style.cursor = cursor = wanted;
+    const copied = module._iavis_gui_take_copied_text();
+    if (copied) {
+      const text = module.UTF8ToString(copied);
+      if (promised) promised.resolve(text);
+      else navigator.clipboard?.writeText(text).catch(() => {});
+      promised = null;
+    } else if (promised && performance.now() > promised.until) {
+      promised.reject(new Error('nothing was copied'));
+      promised = null;
+    }
+  };
+  raf = requestAnimationFrame(look);
+  canvas.style.touchAction = 'none';
+
+  return () => {
+    cancelAnimationFrame(raf);
+    on.forEach(([target, type, fn, opts]) => target.removeEventListener(type, fn, opts));
+    field.remove();
+  };
+}

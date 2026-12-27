@@ -94,3 +94,11 @@ export function withCString<T>(
   fn: (ptr: number) => T,
   options?: { alloc?: (bytes: number) => number; free?: (ptr: number) => void }
 ): T;
+
+/** An Emscripten module with an iavis::Gui. */
+export interface GuiModule extends WasmHeapModule {
+  UTF8ToString(ptr: number): string;
+  [name: `_iavis_gui_${string}`]: (...args: any[]) => any;
+}
+
+export function attachGui(module: GuiModule, canvas: HTMLCanvasElement): () => void;

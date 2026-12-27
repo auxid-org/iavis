@@ -11,6 +11,7 @@ module;
 
 #include <functional>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 #include <auxid/macros.hpp>
@@ -199,6 +200,17 @@ public:
     // Draws and shows a picture, with the camera and the lights of the context. The result is false if the window
     // cannot be drawn on just now, for example because its size has changed.
     [[nodiscard]] auto draw() -> Result<bool>;
+    // The same, and then calls `record(iaghi::Frame &)`, which can draw on top of the picture and returns a
+    // Result<void>. The pass has the colors and depths of the screen. `record` must not end it.
+    template<typename F>
+      requires std::is_invocable_r_v<Result<void>, F &, iaghi::Frame &>
+    [[nodiscard]] auto draw_with(F &&record) -> Result<bool>
+    {
+      // SAFETY: the function gets the object that was given with it, which is there until this returns.
+      AU_UNSAFE return draw_recorded(&record, [](void *function, iaghi::Frame &frame) -> Result<void> {
+        return (*static_cast<std::remove_reference_t<F> *>(function))(frame);
+      });
+    }
 
     // `indices` has three numbers for each triangle, which goes counterclockwise if you look at its front.
     [[nodiscard]] auto create_geometry(Span<const GeometryVertex> vertices, Span<const u32> indices)
@@ -243,6 +255,10 @@ private:
 
     explicit Scene(State state);
 
+    AU_NEEDS_TRUSTED("`record` can take `function`")
+    auto draw_recorded(void *function, auto (*record)(void *function, iaghi::Frame &frame)->Result<void>)
+        -> Result<bool>;
+
     Box<State> m_state;
     AU_INVARIANT(m_state != nullptr);
   };
@@ -267,6 +283,11 @@ public:
     ~Context();
 
     [[nodiscard]] auto create_scene() -> Result<Scene>;
+
+    // Another handle to the same context, for something that needs it for longer.
+    [[nodiscard]] auto share() const -> Context;
+    // For what IAVis does not draw. Scenes use it too, so leave their things alone.
+    [[nodiscard]] auto device() -> iaghi::Device &AU_IN(self);
 
     // After the size of the window has changed.
     [[nodiscard]] auto resize(u32 width, u32 height) -> Result<void>;

@@ -5,7 +5,7 @@ if (IAVis_BUILD_3D OR IAVis_BUILD_CANVAS2D)
         FetchContent_Declare(
                 IAGHI
                 GIT_REPOSITORY https://github.com/auxid-org/iaghi.git
-                GIT_TAG        13247ba64acd21b35bce003b337d48e0defa4119
+                GIT_TAG        30feff89f7d84874462451d22465b88aca9866e9
                 OVERRIDE_FIND_PACKAGE
         )
 
@@ -44,4 +44,14 @@ if (IAVis_BUILD_3D)
         )
         FetchContent_MakeAvailable(SDL)
     endif ()
+endif ()
+
+if (IAVis_BUILD_GUI)
+    # It has no build files of its own, so src/CMakeLists.txt compiles it.
+    FetchContent_Declare(
+            imgui
+            GIT_REPOSITORY https://github.com/ocornut/imgui.git
+            GIT_TAG        144727fad6ded3055d388dadc4072c9c25ee1891 # v1.93.1-docking
+    )
+    FetchContent_MakeAvailable(imgui)
 endif ()

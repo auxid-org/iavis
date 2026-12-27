@@ -200,13 +200,14 @@ IAVis and everything linked into it use Auxid's compile flags: no exceptions and
 
 ### Targets and modules
 
-IAVis is split into three CMake targets so you only pull the dependencies your platform and application need:
+IAVis is split into four CMake targets so you only pull the dependencies your platform and application need:
 
 | CMake target | Modules | Needs | Platforms | What it provides |
 | --- | --- | --- | --- | --- |
 | `IAVis::Core` | `iavis.spatial`, `iavis.text`, `iavis.scene2d` | `libauxid` | Linux, Windows, macOS, WASM | Camera, boxes and curves, a tree for finding rectangles, text layout, and a 2D scene that can be edited. No GPU |
 | `IAVis::Canvas2D` | `iavis.canvas2d` | `IAVis::Core`, `IAGHI` | Linux, Windows (Vulkan), WASM (WebGPU) | Draws 2D scenes with up to a million elements |
 | `IAVis::IAVis` | `iavis` | `IAGHI`, `iamath` | Linux, Windows (Vulkan), WASM (WebGPU, WebGL 2) | Draws 3D scenes |
+| `IAVis::Gui` | `iavis.gui` | `IAVis::IAVis`, [Dear ImGui](https://github.com/ocornut/imgui) | As `IAVis::IAVis` | Windows, buttons and other widgets on top of a 3D scene |
 
 ### The shape of the API
 
@@ -223,6 +224,32 @@ IAVis is split into three CMake targets so you only pull the dependencies your p
 - **Many entities.** What has the same geometry is drawn together, up to 100,000 entities per picture unless you raise `max_entity_count`.
 - **On WebGPU and WebGL 2**, each texture has a bind group of its own, because they have no bindless textures.
 
+### GUI (`import iavis.gui;`)
+
+[Dear ImGui](https://github.com/ocornut/imgui) 1.93.1 with docking, on top of a 3D scene. It draws the same with Vulkan, WebGPU and WebGL 2.
+
+```cpp
+#include <imgui.h>
+import iavis;
+import iavis.gui;
+
+auto gui = AU_TRY(iavis::Gui::create(context, {.scale = 2.0f}));
+
+// For each picture:
+gui.begin(seconds_since_the_last_one);
+if (ImGui::Begin("Scene"))
+  ImGui::SliderFloat("Distance", &distance, 3.0f, 20.0f);
+ImGui::End();
+AU_TRY_DISCARD(gui.draw(scene));
+```
+
+- **In the browser**, `gui.connect_to_page()` in the program and `attachGui()` of [iavis-canvas](web/iavis-canvas) in the page are all it takes for the pointer, keys, text, clipboard and cursor.
+- **With a window of your own**, call `move_pointer()`, `press_pointer()`, `press_key()`, `type_text()` and the others for what the user does.
+- **`uses_pointer()` and `uses_keys()`** say if the GUI takes them, or if they are for the scene.
+- **`needs_picture()`** says if anything happened, so that a program can rest while nothing does.
+- **Strict code** cannot call Dear ImGui, which takes pointers. Keep those calls in a file with `AU_PROFILE(trusted, "...")`.
+- Dear ImGui has no support for screen readers.
+
 ### 2D (`import iavis.canvas2d;`)
 
 - **Canvas.** Cards in nine shapes, markers, connectors, general shapes, text and a grid of dots. The GPU decides what is visible. Only what changed is sent, unless it is more than 16 KiB.
@@ -232,7 +259,7 @@ IAVis is split into three CMake targets so you only pull the dependencies your p
 - **Text.** An embedded font as distances to the edges (ASCII only), `append_text()`, `measure_text()`, and `TextRunCache`, so that moved text isn't laid out again. [gen_sdf_atlas.cpp](tools/gen_sdf_atlas.cpp) makes the font.
 - Indices of cards, markers and connectors are plain numbers that are never used again, not ids, because the shaders read them.
 
-The API is declared in [iavis.cppm](src/modules/iavis.cppm), [iavis-canvas2d.cppm](src/modules/iavis-canvas2d.cppm), [iavis-scene2d.cppm](src/modules/iavis-scene2d.cppm), [iavis-spatial.cppm](src/modules/iavis-spatial.cppm) and [iavis-text.cppm](src/modules/iavis-text.cppm). The API reference is at [docs.iasoft.dev/iavis](https://docs.iasoft.dev/iavis).
+The API is declared in [iavis.cppm](src/modules/iavis.cppm), [iavis-gui.cppm](src/modules/iavis-gui.cppm), [iavis-canvas2d.cppm](src/modules/iavis-canvas2d.cppm), [iavis-scene2d.cppm](src/modules/iavis-scene2d.cppm), [iavis-spatial.cppm](src/modules/iavis-spatial.cppm) and [iavis-text.cppm](src/modules/iavis-text.cppm). The API reference is at [docs.iasoft.dev/iavis](https://docs.iasoft.dev/iavis).
 
 ## Examples
 
@@ -251,6 +278,7 @@ The WebGPU samples build with the `IAVis-wasm32-emscripten` preset:
 | --- | --- |
 | [webgpu-canvas2d](examples/webgpu-canvas2d/cpp/main.cpp) | 3,000 cards with ports and connectors on `Canvas2D` and `Scene2D`. Labels up close, flat cards further out, and clusters from far away. Shift+click to select several, dragging, double-click to add a card, Delete to hide the selection. The page uses [@iavis/canvas](web/iavis-canvas/README.md) |
 | [webgpu-cube](examples/webgpu-cube/cpp/main.cpp) | Rotating checker cube over a floor, one light with shadow mapping (`S` toggles shadows). Also builds for WebGL 2 |
+| [web-gui](examples/web-gui/cpp/main.cpp) | A panel that changes the scene, and the demo window of Dear ImGui. Also builds for WebGL 2 |
 
 A threaded WASM build (the default) needs a cross-origin isolated page, so serve the output with [serve.py](examples/serve.py), which adds the COOP/COEP headers:
 
@@ -258,7 +286,7 @@ A threaded WASM build (the default) needs a cross-origin isolated page, so serve
 python3 examples/serve.py out/build/IAVis-wasm32-emscripten/bin/Release
 ```
 
-Then open `http://localhost:8000/iavis-webgpu-canvas2d.html` or `http://localhost:8000/iavis-webgpu-cube.html` in a browser with WebGPU.
+Then open `iavis-webgpu-canvas2d.html`, `iavis-webgpu-cube.html` or `iavis-gui.html` at `http://localhost:8000/` in a browser with WebGPU.
 
 ## Building and testing
 
@@ -269,6 +297,7 @@ Then open `http://localhost:8000/iavis-webgpu-canvas2d.html` or `http://localhos
 | `IAVis_BUILD_CORE` | `ON` | `ON` | Build `IAVisCore` |
 | `IAVis_BUILD_CANVAS2D` | `ON` | `ON` | Build `IAVisCanvas2D` (`iavis.canvas2d`) |
 | `IAVis_BUILD_3D` | `ON` | `ON` (standalone), `OFF` (subproject) | Build `IAVis` (`iavis`) |
+| `IAVis_BUILD_GUI` | `ON` (top-level) | `ON` (top-level) | Build `IAVisGui` (`iavis.gui`). Needs `IAVis_BUILD_3D` |
 | `IAVis_BUILD_TESTS` | `ON` (top-level) | `OFF` | Build the tests. Those that draw need a Vulkan driver, and are skipped without one |
 | `IAVis_BUILD_EXAMPLES` | `ON` (top-level) | `ON` (top-level) | Build the examples: 3D SDL3 ones on desktop, WebGPU ones on Emscripten |
 
@@ -315,11 +344,11 @@ ctest --test-dir out/build/IAVis-wasm32-emscripten-webgl2 -C Release
 
 A program is built for one of the two, and `findGraphicsApi()` of [iavis-canvas](web/iavis-canvas) says which one the browser can run. The page of [webgpu-cube](examples/webgpu-cube/index.html) does that: put `iavis-webgl2-cube.mjs` and `iavis-webgl2-cube.wasm` next to the files for WebGPU. For WebGL 2, `.surface.create` returns the selector of the canvas instead of a `WGPUSurface`.
 
-The tests draw the same pictures as those for Vulkan, in Chrome without a window. They need Python 3.
+The tests draw the same pictures as those for Vulkan, in Chrome without a window. They need Python 3. With Node 22 or newer, one more uses the pointer, the keys and the clipboard in [web-gui](examples/web-gui).
 
 ## Dependencies
 
-IAVis downloads IAGHI and [iamath](https://github.com/auxid-org/iamath) (for 3D) at configure time, plus [SDL](https://github.com/libsdl-org/SDL) for the 3D examples. Each has its own license. The rock texture in `examples/res` is [Rock063](https://ambientcg.com/view?id=Rock063) from ambientCG.
+IAVis downloads IAGHI and [iamath](https://github.com/auxid-org/iamath) (for 3D) at configure time, plus [SDL](https://github.com/libsdl-org/SDL) for the 3D examples, and [Dear ImGui](https://github.com/ocornut/imgui) (MIT) for the GUI. Each has its own license. The rock texture in `examples/res` is [Rock063](https://ambientcg.com/view?id=Rock063) from ambientCG.
 
 The embedded SDF font atlas (`src/hpp/iavis_font_atlas.hpp`) is generated from [Source Sans Pro](https://github.com/adobe-fonts/source-sans) Regular by Adobe, under the SIL Open Font License 1.1. The licence is in [src/hpp/iavis_font_atlas.LICENSE.txt](src/hpp/iavis_font_atlas.LICENSE.txt). To regenerate the atlas, run `tools/gen_sdf_atlas.cpp` (macOS) on a font file whose licence allows redistribution; never on a font that ships with the operating system.
 

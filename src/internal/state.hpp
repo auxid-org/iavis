@@ -217,7 +217,8 @@ namespace iavis
     [[nodiscard]] auto write_instances() -> Result<void>;
     auto draw_batches(iaghi::Frame &frame, bool has_textures) const -> void;
     auto draw_shadows(iaghi::Frame &frame) -> void;
-    auto draw_picture(iaghi::Frame &frame) const -> void;
+    // Leaves the pass open.
+    auto begin_picture(iaghi::Frame &frame) const -> void;
 
     std::shared_ptr<ContextState> context;
 

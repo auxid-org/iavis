@@ -19,6 +19,7 @@ exclude = [
     "libauxid/include/auxid/vendor/",
     "_deps/dearimgui_cmake-src/",
     "_deps/glslang-src/",
+    "_deps/imgui-src/",
     "_deps/sdl-src/",
     "_deps/spirv-headers-src/",
     "_deps/spirv-tools-src/",

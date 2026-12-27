@@ -32,3 +32,14 @@ if (TARGET IAVisCanvas2D AND NOT IAGHI_BACKEND_WEBGPU)
         # What the validation layer says is a mistake, also if the picture is right.
         FAIL_REGULAR_EXPRESSION "\\[Validation\\];validation layer .* not found")
 endif ()
+
+if (TARGET IAVisGui AND NOT IAGHI_BACKEND_WEBGPU)
+    add_executable(IAVisGuiTests cpp/gui_tests.cpp)
+    target_link_libraries(IAVisGuiTests PRIVATE libauxid libauxid-test iamath IAVisGui)
+    set_target_properties(IAVisGuiTests PROPERTIES CXX_SCAN_FOR_MODULES ON)
+    add_test(NAME IAVisGuiTests COMMAND IAVisGuiTests)
+    set_tests_properties(IAVisGuiTests PROPERTIES
+        SKIP_RETURN_CODE 77
+        # What the validation layer says is a mistake, also if the picture is right.
+        FAIL_REGULAR_EXPRESSION "\\[Validation\\];validation layer .* not found")
+endif ()

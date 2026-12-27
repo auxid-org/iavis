@@ -13,10 +13,11 @@
 
 #pragma once
 
+// WebGPU and WebGL 2 take the same resources, and only their shaders are different.
 #if defined(__EMSCRIPTEN__) || defined(IAVIS_BACKEND_WEBGPU)
-#define IAVIS_IS_WEBGPU 1
+#define IAVIS_IS_WEB 1
 #else
-#define IAVIS_IS_WEBGPU 0
+#define IAVIS_IS_WEB 0
 #endif
 
 namespace iavis
@@ -96,7 +97,7 @@ namespace iavis
     iaghi::Buffer instance_buffer{};
     iaghi::BindingLayout scene_layout{};
     iaghi::BindingLayout frame_layout{};
-    // Only for WebGPU, where each texture has a table of its own.
+    // Only for the web, where each texture has a table of its own.
     iaghi::BindingLayout texture_layout{};
     iaghi::DescriptorTable frame_table{};
     iaghi::Sampler texture_sampler{};
@@ -157,7 +158,7 @@ namespace iavis
   struct TextureRecord
   {
     iaghi::Image image{};
-    // Only for WebGPU.
+    // Only for the web.
     iaghi::DescriptorTable table{};
   };
 

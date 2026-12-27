@@ -13,6 +13,8 @@ export interface WasmHeapModule {
 
 export type ModuleFactory<M> = (options?: Record<string, unknown>) => Promise<M>;
 
+export function findGraphicsApi(): Promise<'webgpu' | 'webgl2' | null>;
+
 export function loadWasmModule<M>(
   key: string,
   factory: ModuleFactory<M> | string,

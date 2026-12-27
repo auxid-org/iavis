@@ -206,7 +206,7 @@ IAVis is split into three CMake targets so you only pull the dependencies your p
 | --- | --- | --- | --- | --- |
 | `IAVis::Core` | `iavis.spatial`, `iavis.text`, `iavis.scene2d` | `libauxid` | Linux, Windows, macOS, WASM | Camera, boxes and curves, a tree for finding rectangles, text layout, and a 2D scene that can be edited. No GPU |
 | `IAVis::Canvas2D` | `iavis.canvas2d` | `IAVis::Core`, `IAGHI` | Linux, Windows (Vulkan), WASM (WebGPU) | Draws 2D scenes with up to a million elements |
-| `IAVis::IAVis` | `iavis` | `IAGHI`, `iamath` | Linux, Windows (Vulkan), WASM (WebGPU) | Draws 3D scenes |
+| `IAVis::IAVis` | `iavis` | `IAGHI`, `iamath` | Linux, Windows (Vulkan), WASM (WebGPU, WebGL 2) | Draws 3D scenes |
 
 ### The shape of the API
 
@@ -221,7 +221,7 @@ IAVis is split into three CMake targets so you only pull the dependencies your p
 - **Materials and textures.** A texture with a tint. Textures come from files or raw texels, with mipmaps.
 - **Lights.** Up to four, with Blinn-Phong shading. The first one can cast shadows.
 - **Many entities.** What has the same geometry is drawn together, up to 100,000 entities per picture unless you raise `max_entity_count`.
-- **On WebGPU**, each texture has a bind group of its own, because it has no bindless textures.
+- **On WebGPU and WebGL 2**, each texture has a bind group of its own, because they have no bindless textures.
 
 ### 2D (`import iavis.canvas2d;`)
 
@@ -250,7 +250,7 @@ The WebGPU samples build with the `IAVis-wasm32-emscripten` preset:
 | Example | Shows |
 | --- | --- |
 | [webgpu-canvas2d](examples/webgpu-canvas2d/cpp/main.cpp) | 3,000 cards with ports and connectors on `Canvas2D` and `Scene2D`. Labels up close, flat cards further out, and clusters from far away. Shift+click to select several, dragging, double-click to add a card, Delete to hide the selection. The page uses [@iavis/canvas](web/iavis-canvas/README.md) |
-| [webgpu-cube](examples/webgpu-cube/cpp/main.cpp) | Rotating checker cube over a floor, one light with shadow mapping (`S` toggles shadows) |
+| [webgpu-cube](examples/webgpu-cube/cpp/main.cpp) | Rotating checker cube over a floor, one light with shadow mapping (`S` toggles shadows). Also builds for WebGL 2 |
 
 A threaded WASM build (the default) needs a cross-origin isolated page, so serve the output with [serve.py](examples/serve.py), which adds the COOP/COEP headers:
 
@@ -302,6 +302,20 @@ The 3D examples use SDL3, which needs the [usual X11 and Wayland packages](https
 [CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It builds all targets, tests, and examples with Clang 21 and 23 on Linux x64, the newest Clang on Windows x64, and Emscripten WebAssembly. On Linux it also draws small 3D and 2D scenes with a Vulkan driver that runs on the CPU, checks the pictures, and fails if the Vulkan validation layer finds a mistake. [CMakePresets.json](CMakePresets.json) has presets for additional targets including macOS ARM64 and Emscripten WebAssembly.
 
 IAVis passes `auxid validate` with the Strict profile, and CI checks that too. After changing code, commit it and run `python3 tools/authorship_map.py` to update the [AI-Human Map](AI-Human-Map.md). CI checks that it is up to date.
+
+### WebAssembly / WebGL 2 (Emscripten)
+
+The 3D renderer also draws with WebGL 2, for browsers and web views without WebGPU, such as WebKitGTK on Linux. The 2D canvas needs compute shaders, so it is not in this build.
+
+```bash
+emcmake cmake --preset IAVis-wasm32-emscripten-webgl2
+cmake --build --preset IAVis-wasm32-emscripten-webgl2 --config Release
+ctest --test-dir out/build/IAVis-wasm32-emscripten-webgl2 -C Release
+```
+
+A program is built for one of the two, and `findGraphicsApi()` of [iavis-canvas](web/iavis-canvas) says which one the browser can run. The page of [webgpu-cube](examples/webgpu-cube/index.html) does that: put `iavis-webgl2-cube.mjs` and `iavis-webgl2-cube.wasm` next to the files for WebGPU. For WebGL 2, `.surface.create` returns the selector of the canvas instead of a `WGPUSurface`.
+
+The tests draw the same pictures as those for Vulkan, in Chrome without a window. They need Python 3.
 
 ## Dependencies
 

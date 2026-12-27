@@ -29,6 +29,23 @@ export function loadWasmModule(key, factory, options = {}) {
 }
 
 /**
+ * 'webgpu' if the browser can really use it, else 'webgl2', else null. An IAVis program is built for one of the two, so
+ * this says which to load. Some browsers have navigator.gpu, but no adapter for the computer's GPU.
+ */
+export async function findGraphicsApi() {
+  try {
+    if (await navigator.gpu?.requestAdapter()) return 'webgpu';
+  } catch {
+    // As good as none.
+  }
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2');
+  if (!gl) return null;
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return 'webgl2';
+}
+
+/**
  * Polls `getStatus()` until it returns 1 (ready); rejects on a negative status (with
  * `getError()`'s message if given) or after `timeoutMs`. For example, set the status in the
  * callback of Canvas2D::create_async().

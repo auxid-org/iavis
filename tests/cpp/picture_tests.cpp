@@ -12,6 +12,7 @@
  * @brief Draws small scenes without a window, and looks at single pixels of the pictures.
  *
  * Needs a Vulkan driver, for which one that runs on the CPU is enough. Skipped if there is none.
+ * The build for WebGL 2 draws the same pictures in a browser.
  */
 
 #include <utility>
@@ -383,7 +384,7 @@ auto main() -> int
   auxid::MainThreadGuard guard;
   if (const auto context = make_context(); context.is_err())
   {
-    auxid::get_thread_logger().warn("skipped, there is no Vulkan driver: {}", context.unwrap_err().describe());
+    auxid::get_thread_logger().warn("skipped, there is nothing to draw with: {}", context.unwrap_err().describe());
     return SKIPPED;
   }
   return test::TestRegistry::run_all();

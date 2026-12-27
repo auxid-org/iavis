@@ -7,7 +7,7 @@
 // A copy of this license is included in the LICENSE file at the root of this project,
 // and is also available at <https://www.apache.org/licenses/LICENSE-2.0>.
 
-// WebGPU 3D sample: a rotating textured cube over a floor, lit by one light with shadow mapping,
+// WebGPU and WebGL 2 3D sample: a rotating textured cube over a floor, lit by one light with shadow mapping,
 // through the same IAVis 3D API the desktop examples use. The texture is generated in code, so the
 // page needs no file system. index.html forwards resizes to cube_resize().
 
@@ -17,7 +17,9 @@
 #include <utility>
 
 #include <emscripten.h>
+#if !defined(CUBE_USES_WEBGL2)
 #include <webgpu/webgpu.h>
+#endif
 
 import auxid;
 import iamath;
@@ -41,6 +43,13 @@ namespace
 
   App g_app;
 
+#if defined(CUBE_USES_WEBGL2)
+  // With WebGL 2, the surface is the selector itself.
+  auto create_canvas_surface(void *, void *user_data) -> void *
+  {
+    return user_data;
+  }
+#else
   auto create_canvas_surface(void *instance, void *user_data) -> void *
   {
     const auto *selector = static_cast<const char *>(user_data);
@@ -50,6 +59,7 @@ namespace
     desc.nextInChain = &src.chain;
     return wgpuInstanceCreateSurface(static_cast<WGPUInstance>(instance), &desc);
   }
+#endif
 
   auto set_projection(iavis::Context &context) -> void
   {
@@ -162,7 +172,7 @@ auto main() -> int
 {
   auxid::initialize_main_thread();
   const iavis::ContextOptions options{
-      .app_name = "WebGPU cube",
+      .app_name = "IAVis cube",
       .has_validation = true,
       .width = g_app.width,
       .height = g_app.height,

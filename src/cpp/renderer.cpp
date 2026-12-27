@@ -26,7 +26,9 @@ import iaghi.utils;
 import iamath;
 
 #include "../internal/state.hpp"
-#if IAVIS_IS_WEBGPU
+#if defined(IAVIS_BACKEND_WEBGL2)
+#include "../hpp/iavis3d_shaders_glsl_es.hpp"
+#elif IAVIS_IS_WEB
 #include "../hpp/iavis3d_shaders_wgsl.hpp"
 #else
 #include "../hpp/iavis3d_shaders_glsl.hpp"
@@ -49,7 +51,28 @@ namespace iavis
       iaghi::Shader shadow_fragment{};
     };
 
-#if IAVIS_IS_WEBGPU
+#if defined(IAVIS_BACKEND_WEBGL2)
+    auto create_shaders(iaghi::Device &device) -> Result<Shaders>
+    {
+      using namespace glsl_es3d;
+      const Format format = device.screen_format();
+      const bool is_srgb = format == Format::R8G8B8A8Srgb || format == Format::B8G8R8A8Srgb;
+      // The set of the frame is 1 for the picture, and 0 for the shadows.
+      const String main_frame = String::format("{}uniform u_1_0 {}", LIGHT, PER_FRAME);
+      const String shadow_frame = String::format("{}uniform u_0_0 {}", LIGHT, PER_FRAME);
+      Shaders shaders;
+      shaders.main_vertex = AU_TRY(device.create_shader_from_glsl_es(
+          String::format("{}{}{}", main_frame, INSTANCE_FUNCTIONS, MAIN_PASS_VERTEX), ShaderStage::Vertex));
+      shaders.main_fragment = AU_TRY(device.create_shader_from_glsl_es(
+          String::format("const bool OUTPUT_IS_SRGB = {};{}{}", is_srgb, main_frame, MAIN_PASS_FRAGMENT),
+          ShaderStage::Fragment));
+      shaders.shadow_vertex = AU_TRY(device.create_shader_from_glsl_es(
+          String::format("{}{}{}", shadow_frame, INSTANCE_FUNCTIONS, SHADOW_PASS_VERTEX), ShaderStage::Vertex));
+      shaders.shadow_fragment =
+          AU_TRY(device.create_shader_from_glsl_es(SHADOW_PASS_FRAGMENT, ShaderStage::Fragment));
+      return shaders;
+    }
+#elif IAVIS_IS_WEB
     auto create_shaders(iaghi::Device &device) -> Result<Shaders>
     {
       const Format format = device.screen_format();
@@ -90,7 +113,7 @@ namespace iavis
       renderer.frame_layout = AU_TRY(device.create_binding_layout(frame_entries));
 
       constexpr BindingLayoutEntry MATERIALS{.binding = 1, .type = BindingType::StorageBuffer, .is_read_only = true};
-#if IAVIS_IS_WEBGPU
+#if IAVIS_IS_WEB
       AU_UNUSED(limits);
       const BindingLayoutEntry scene_entries[] = {
           MATERIALS, {.binding = 2, .type = BindingType::SampledImage, .is_depth_image = true}};
@@ -120,7 +143,7 @@ namespace iavis
           {.location = 1, .binding = 0, .format = Format::R32G32B32A32Float, .offset = sizeof(iamath::vec4)},
       };
 
-#if IAVIS_IS_WEBGPU
+#if IAVIS_IS_WEB
       const iaghi::BindingLayout main_layouts[] = {renderer.scene_layout, renderer.frame_layout,
                                                    renderer.texture_layout};
 #else

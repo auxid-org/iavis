@@ -49,12 +49,19 @@ option(IAVis_BUILD_3D "Build the IAVis 3D renderer" ${_iavis_default_3d})
 option(IAVis_BUILD_TESTS "Build IAVis unit tests" ${IAVis_IS_TOP_LEVEL})
 option(IAVis_BUILD_EXAMPLES "Build examples" ${_iavis_default_examples})
 
+if (EMSCRIPTEN AND IAGHI_BACKEND STREQUAL "WEBGL2" AND IAVis_BUILD_CANVAS2D)
+    message(STATUS "IAVis: IAVisCanvas2D needs compute shaders, which WebGL 2 does not have, so it is not built")
+    set(IAVis_BUILD_CANVAS2D OFF)
+endif ()
+
 include(cmake/find_deps.cmake)
 
 add_subdirectory(src)
 
 if (IAVis_BUILD_TESTS AND IAVis_BUILD_CORE AND NOT EMSCRIPTEN)
     add_subdirectory(tests)
+elseif (IAVis_BUILD_TESTS AND IAVis_BUILD_3D AND IAGHI_BACKEND STREQUAL "WEBGL2")
+    add_subdirectory(tests/webgl2)
 endif ()
 
 if (IAVis_BUILD_EXAMPLES AND (IAVis_BUILD_3D OR (EMSCRIPTEN AND IAVis_BUILD_CANVAS2D)))

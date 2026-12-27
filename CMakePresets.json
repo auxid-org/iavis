@@ -61,6 +61,17 @@
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/wasm32-emscripten-clang.cmake"
       }
+    },
+    {
+      "name": "IAVis-wasm32-emscripten-webgl2",
+      "displayName": "IAVis WebAssembly for WebGL 2 (Clang)",
+      "inherits": "wasm32-emscripten",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/wasm32-emscripten-clang.cmake",
+        "IAGHI_BACKEND": "WEBGL2",
+        "AUXID_WASM_THREADS": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -87,6 +98,10 @@
     {
       "name": "IAVis-wasm32-emscripten",
       "configurePreset": "IAVis-wasm32-emscripten"
+    },
+    {
+      "name": "IAVis-wasm32-emscripten-webgl2",
+      "configurePreset": "IAVis-wasm32-emscripten-webgl2"
     }
   ],
   "testPresets": [

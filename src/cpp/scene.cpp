@@ -98,8 +98,8 @@ namespace iavis
       state.table = AU_TRY(context.device.create_descriptor_table(context.renderer.scene_layout));
       const iaghi::DescriptorUpdate updates[] = {
           {.binding = 1, .buffer = state.material_buffer},
-      // On WebGPU, it has no sampler.
-#if IAVIS_IS_WEBGPU
+      // On the web, it has no sampler.
+#if IAVIS_IS_WEB
           // The shader reads its texels itself.
           {.binding = 2, .image = context.renderer.shadow_map},
 #else
@@ -205,12 +205,12 @@ namespace iavis
 
   namespace
   {
-    // Makes the image visible for the shaders. On WebGPU each texture has a table, and on Vulkan all share one.
+    // Makes the image visible for the shaders. On the web each texture has a table, and on Vulkan all share one.
     auto show_texture(ContextState &context, iaghi::DescriptorTable scene_table, u32 index, TextureRecord &texture)
         -> Result<void>
     {
       const iaghi::Sampler sampler = context.renderer.texture_sampler;
-#if IAVIS_IS_WEBGPU
+#if IAVIS_IS_WEB
       AU_UNUSED(scene_table);
       AU_UNUSED(index);
       texture.table = AU_TRY(context.device.create_descriptor_table(context.renderer.texture_layout));
@@ -274,14 +274,14 @@ namespace iavis
     const auto record = take_out(m_state->textures, texture);
     if (!record.has_value())
       return false;
-#if !IAVIS_IS_WEBGPU
+#if !IAVIS_IS_WEB
     auto stand_in = copy_record(m_state->textures, m_state->checkerboard);
     const auto table = m_state->table;
 #endif
     ContextState &context = use(m_state->context);
     // The materials and the table below are for all pictures.
     context.device.wait_idle();
-#if !IAVIS_IS_WEBGPU
+#if !IAVIS_IS_WEB
     // The table must not keep an image that is gone.
     if (stand_in.has_value())
     {
@@ -467,7 +467,7 @@ namespace iavis
     {
       const DrawnEntity &entity = order[i];
       const bool is_same = i > 0 && order[i - 1].geometry == entity.geometry &&
-                           (!IAVIS_IS_WEBGPU || order[i - 1].texture == entity.texture);
+                           (!IAVIS_IS_WEB || order[i - 1].texture == entity.texture);
       if (!is_same)
       {
         batches.push_back({
@@ -507,7 +507,7 @@ namespace iavis
   {
     for (const Batch &batch : batches)
     {
-      if (IAVIS_IS_WEBGPU && has_textures)
+      if (IAVIS_IS_WEB && has_textures)
         frame.bind_descriptor_table(2, batch.texture_table);
       frame.bind_vertex_buffer(0, batch.geometry.vertex_buffer);
       frame.bind_index_buffer(batch.geometry.index_buffer, iaghi::IndexType::U32);

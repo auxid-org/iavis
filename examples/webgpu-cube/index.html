@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>IAVis WebGPU Cube</title>
+  <title>IAVis Cube</title>
   <style>
     html, body {
       margin: 0;
@@ -38,21 +38,23 @@
 </head>
 <body>
   <canvas id="canvas"></canvas>
-  <div id="hud"><span id="fps">IAVis 3D on WebGPU</span>
-<span id="status">Starting WebGPU…</span></div>
+  <div id="hud"><span id="fps">IAVis 3D</span>
+<span id="status">Starting…</span></div>
   <script type="module">
-    import createCubeSample from "./iavis-webgpu-cube.mjs";
-    import { loadWasmModule, startFrameLoop, watchCanvasSize } from "./iavis-canvas.js";
+    import { findGraphicsApi, loadWasmModule, startFrameLoop, watchCanvasSize } from "./iavis-canvas.js";
 
     const canvas = document.getElementById("canvas");
     const status = document.getElementById("status");
     const fps = document.getElementById("fps");
-    if (!navigator.gpu) {
-      status.textContent = "This browser has no WebGPU (navigator.gpu is missing).";
-      throw new Error("WebGPU unavailable");
+    // ?api=webgl2 shows what a browser without WebGPU gets.
+    const api = new URLSearchParams(location.search).get("api") ?? (await findGraphicsApi());
+    if (!api) {
+      status.textContent = "This browser has neither WebGPU nor WebGL 2.";
+      throw new Error("no graphics API");
     }
+    const apiName = api === "webgl2" ? "WebGL 2" : "WebGPU";
 
-    const mod = await loadWasmModule("cube-sample", createCubeSample, { canvas });
+    const mod = await loadWasmModule("cube-sample", new URL(`./iavis-${api}-cube.mjs`, import.meta.url).href, { canvas });
     globalThis.cube = mod; // handy from the devtools console
 
     watchCanvasSize(canvas, (fbW, fbH) => mod._cube_resize(fbW, fbH));
@@ -67,7 +69,7 @@
 
     // The sample renders from emscripten_set_main_loop; this loop only refreshes the HUD.
     startFrameLoop(() => {}, {
-      onStats: ({ fps: f }) => { fps.textContent = `IAVis 3D on WebGPU   ${f.toFixed(0)} fps   shadows ${shadows ? "on" : "off"} (S)`; },
+      onStats: ({ fps: f }) => { fps.textContent = `IAVis 3D on ${apiName}   ${f.toFixed(0)} fps   shadows ${shadows ? "on" : "off"} (S)`; },
     });
   </script>
 </body>

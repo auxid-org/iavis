@@ -64,7 +64,7 @@ if (IAVis_BUILD_CANVAS2D)
 endif ()
 
 # -----------------------------------------------------------------------------
-# IAVis (3D): 3D renderer over IAGHI (GLSL 450 on Vulkan, WGSL on WebGPU)
+# IAVis (3D): 3D renderer over IAGHI (GLSL 450 on Vulkan, WGSL on WebGPU, GLSL ES 3.00 on WebGL 2)
 # -----------------------------------------------------------------------------
 if (IAVis_BUILD_3D)
     set(IAVIS_MODULE_FILES
@@ -98,7 +98,9 @@ if (IAVis_BUILD_3D)
     target_link_libraries(IAVis PUBLIC iamath)
     target_link_libraries(IAVis PUBLIC IAGHI)
 
-    if (EMSCRIPTEN OR IAGHI_BACKEND_WEBGPU)
+    if (EMSCRIPTEN AND IAGHI_BACKEND STREQUAL "WEBGL2")
+        target_compile_definitions(IAVis PRIVATE IAVIS_BACKEND_WEBGL2=1)
+    elseif (EMSCRIPTEN OR IAGHI_BACKEND_WEBGPU)
         target_compile_definitions(IAVis PRIVATE IAVIS_BACKEND_WEBGPU=1)
     endif ()
 endif ()

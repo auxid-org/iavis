@@ -4,6 +4,7 @@ Browser glue for IAVis canvases compiled to WASM with Emscripten. It's a framewo
 
 | Export | What it does |
 | --- | --- |
+| `findGraphicsApi()` | Says which build of a program to load: `'webgpu'` if the browser can really use it, else `'webgl2'`, else `null`. |
 | `loadWasmModule(key, factory, options)` | Loads a `MODULARIZE` module once per key and shares it, so React StrictMode double mounts and HMR reuse one instance. A failed load is forgotten so the next call retries. |
 | `waitForStatus(getStatus, opts)` | Resolves when `getStatus()` returns 1 and rejects on a negative status or a timeout. For example, set the status in the callback of `Canvas2D::create_async()`. |
 | `watchCanvasSize(canvas, onResize, opts)` | Keeps the framebuffer at CSS size × DPR (capped at 2 by default) and reports every change. |

@@ -290,6 +290,37 @@ namespace
                   "something built in is gone");
   }
 
+  auto test_updates() -> Result<void>
+  {
+    auto view = AU_TRY(View::create());
+    iavis::Scene &scene = view.scene;
+    iavis::GeometryVertex vertices[] = {
+        {{-1, -1, 0}, 0, {0, 0, 1}, 0}, {{1, -1, 0}, 1, {0, 0, 1}, 0}, {{0, 1, 0}, 1, {0, 0, 1}, 1}};
+    const u32 indices[] = {0, 1, 2};
+    const auto geometry = AU_TRY(scene.create_geometry(vertices, indices));
+    AU_TRY_DISCARD(scene.create_entity(geometry));
+    AU_TRY_DISCARD(expect(AU_TRY(view.is_seen(vec3())), "the triangle is not drawn"));
+
+    // Away and back, more often than there are pictures in the works.
+    for (u32 round = 0; round < 4; ++round)
+    {
+      const f32 by = round % 2 == 0 ? 100.0f : -100.0f;
+      for (iavis::GeometryVertex &vertex : vertices)
+        vertex.position.x += by;
+      AU_TRY_DISCARD(scene.update_geometry(geometry, vertices));
+      AU_TRY_DISCARD(expect(AU_TRY(view.is_seen(vec3())) == (round % 2 == 1), "the old vertices are drawn"));
+    }
+
+    const Span<const iavis::GeometryVertex> all(vertices);
+    AU_TRY_DISCARD(
+        expect_status(scene.update_geometry(geometry, all.first(2)), Status::InvalidArgument, "too few vertices"));
+    AU_TRY_DISCARD(expect_status(scene.update_geometry({}, all), Status::InvalidArgument, "none is a geometry"));
+    AU_TRY_DISCARD(expect_status(scene.update_geometry(scene.quad_geometry(), all), Status::InvalidArgument,
+                                 "a shape of the scene can be changed"));
+    AU_TRY_DISCARD(expect(scene.destroy_geometry(geometry), "the geometry was gone"));
+    return expect_gone(scene.update_geometry(geometry, all));
+  }
+
   auto test_materials() -> Result<void>
   {
     auto view = AU_TRY(View::create());
@@ -361,6 +392,7 @@ namespace
       add("a box just above the floor casts a shadow", [] { return test_shadow(vec3(0.0f, 20.0f, 0.0f), 0.9f); });
       add("the shapes are seen from outside", test_shapes);
       add("an old id means nothing", test_ids);
+      add("vertices can be replaced", test_updates);
       add("materials and textures can go", test_materials);
       add("mistakes are errors", test_mistakes);
     }

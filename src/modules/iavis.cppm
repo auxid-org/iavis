@@ -215,6 +215,8 @@ public:
     // `indices` has three numbers for each triangle, which goes counterclockwise if you look at its front.
     [[nodiscard]] auto create_geometry(Span<const GeometryVertex> vertices, Span<const u32> indices)
         -> Result<Geometry>;
+    // Replaces the vertices, for example of something that bends. There must be as many as before.
+    [[nodiscard]] auto update_geometry(Geometry geometry, Span<const GeometryVertex> vertices) -> Result<void>;
     // Entities with it are not drawn any more. The result is false if it was gone already.
     auto destroy_geometry(Geometry geometry) -> bool;
 

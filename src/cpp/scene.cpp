@@ -130,6 +130,24 @@ namespace iavis
   // Geometries
   // -----------------------------------------------------------------------------
 
+  namespace
+  {
+    auto create_vertex_buffer(iaghi::Device &device, Span<const GeometryVertex> vertices) -> Result<iaghi::Buffer>
+    {
+      return device.create_buffer({
+          .size = vertices.size_bytes(),
+          .usage = iaghi::BufferUsage::Vertex,
+          .data = iaghi::bytes_of(vertices),
+          .name = "vertices",
+      });
+    }
+  } // namespace
+
+  auto Scene::State::is_built_in(Geometry geometry) const -> bool
+  {
+    return geometry == quad || geometry == cube || geometry == sphere || geometry == cylinder;
+  }
+
   auto Scene::create_geometry(Span<const GeometryVertex> vertices, Span<const u32> indices) -> Result<Geometry>
   {
     if (indices.empty() || indices.size() % 3 != 0)
@@ -142,13 +160,9 @@ namespace iavis
     }
 
     iaghi::Device &device = use(m_state->context).device;
-    GeometryRecord geometry{.index_count = static_cast<u32>(indices.size())};
-    geometry.vertex_buffer = AU_TRY(device.create_buffer({
-        .size = vertices.size_bytes(),
-        .usage = iaghi::BufferUsage::Vertex,
-        .data = iaghi::bytes_of(vertices),
-        .name = "vertices",
-    }));
+    GeometryRecord geometry{.vertex_count = static_cast<u32>(vertices.size()),
+                            .index_count = static_cast<u32>(indices.size())};
+    geometry.vertex_buffer = AU_TRY(create_vertex_buffer(device, vertices));
     auto index_buffer = device.create_buffer({
         .size = indices.size_bytes(),
         .usage = iaghi::BufferUsage::Index,
@@ -164,10 +178,35 @@ namespace iavis
     return add_record<GeometryKind>(m_state->geometries, geometry);
   }
 
+  auto Scene::update_geometry(Geometry geometry, Span<const GeometryVertex> vertices) -> Result<void>
+  {
+    if (geometry.is_none())
+      return no_such("geometry", geometry);
+    const auto record = copy_record(m_state->geometries, geometry);
+    if (!record.has_value())
+      return no_such("geometry", geometry);
+    if (m_state->is_built_in(geometry))
+      return fail(Status::InvalidArgument, "the shapes of the scene cannot be changed");
+    if (vertices.size() != record->vertex_count)
+      return fail(Status::InvalidArgument, "the geometry has {} vertices, and got {}", record->vertex_count,
+                  vertices.size());
+#if IAVIS_IS_WEB
+    // The browser keeps it in order with what is drawn.
+    return use(m_state->context).device.write_buffer(record->vertex_buffer, iaghi::bytes_of(vertices));
+#else
+    // The GPU may still read the old one for the last picture. It goes when that is done.
+    const iaghi::Buffer buffer = AU_TRY(create_vertex_buffer(use(m_state->context).device, vertices));
+    use(m_state->context).device.destroy_buffer(record->vertex_buffer);
+    if (auto found = m_state->geometries.get_mut(to_key<GeometryRecord>(geometry)); found.has_value())
+      found->get().vertex_buffer = buffer;
+    m_state->is_order_old = true;
+    return {};
+#endif
+  }
+
   auto Scene::destroy_geometry(Geometry geometry) -> bool
   {
-    if (geometry == m_state->quad || geometry == m_state->cube || geometry == m_state->sphere ||
-        geometry == m_state->cylinder)
+    if (m_state->is_built_in(geometry))
       return false;
     const auto record = take_out(m_state->geometries, geometry);
     if (!record.has_value())

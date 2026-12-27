@@ -152,6 +152,7 @@ namespace iavis
   {
     iaghi::Buffer vertex_buffer{};
     iaghi::Buffer index_buffer{};
+    u32 vertex_count{0};
     u32 index_count{0};
   };
 
@@ -212,6 +213,7 @@ namespace iavis
     [[nodiscard]] auto add_texture(iaghi::Image image) -> Result<Texture>;
     // Puts it into the buffer that the shaders read.
     [[nodiscard]] auto write_material(const MaterialRecord &material) -> Result<void>;
+    [[nodiscard]] auto is_built_in(Geometry geometry) const -> bool;
     auto update_order() -> void;
     // For the picture that has begun.
     [[nodiscard]] auto write_instances() -> Result<void>;

@@ -190,6 +190,11 @@ namespace
 
 auto main() -> int
 {
+  if (const auto context = Context::create(); context.is_err())
+  {
+    std::printf("skipped, there is no Vulkan driver: %s\n", context.unwrap_err().describe().c_str());
+    return 77;
+  }
   test_3d();
   test_2d();
   if (failures == 0)

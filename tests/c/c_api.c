@@ -386,6 +386,20 @@ static void test_null(void)
   expect(iavis_canvas2d_create(NULL, NULL, NULL) == IAVIS_STATUS_INVALID_ARGUMENT && canvas == NULL, "no place");
 }
 
+/* A machine without a Vulkan driver cannot draw, which is no mistake of this library. */
+static bool has_driver(void)
+{
+  IavisContextOptions options = iavis_context_options_init();
+  IavisContext *context = NULL;
+  IavisError *error = NULL;
+  const bool is_there = iavis_context_create(&options, &context, &error) == IAVIS_STATUS_OK;
+  if (!is_there)
+    printf("skipped what draws: %s\n", iavis_error_get_message(error).data);
+  iavis_error_destroy(error);
+  iavis_context_destroy(context);
+  return is_there;
+}
+
 int main(void)
 {
   expect(iavis_version() == IAVIS_HEADER_VERSION, "version");
@@ -393,9 +407,11 @@ int main(void)
   expect(iavis_check_version(IAVIS_MAKE_VERSION(1023, 0, 0)) != IAVIS_STATUS_OK, "another one does not");
   iavis_set_panic_hook(NULL);
   test_values();
+  test_null();
+  if (!has_driver())
+    return failures == 0 ? 77 : 1;
   test_3d();
   test_2d();
-  test_null();
   if (failures == 0)
     printf("All tests of the C API passed\n");
   return failures == 0 ? 0 : 1;

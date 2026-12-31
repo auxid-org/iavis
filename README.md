@@ -28,9 +28,17 @@ IAVis has no stable API yet, so pin a commit. On macOS, only the core library is
 
 ### Linking
 
-IAVis is used through C++ modules: `import iavis;`, `import iavis.gui;` and `import iavis.canvas2d;`. Link with the target that belongs to it ([the list](#targets-and-modules)). That takes Clang 21 or newer (22 on Windows), or Emscripten for the web, with C++20 or newer. Your program and IAVis are built together, so both need the same C++ standard.
+IAVis has three interfaces. Which one you use depends on your compiler:
 
-IAVis has no headers for other C++ compilers or for C. To use it from there, put the code that needs it into a library of your own with a C API. [Auxid's guide](https://github.com/auxid-org/libauxid/blob/main/docs/C-API.md) shows how.
+| Your compiler | Interface | Link with |
+| --- | --- | --- |
+| Clang 21 or newer (22 on Windows) or Emscripten, with C++20 or newer | C++ modules: `import iavis;`, `import iavis.gui;` and `import iavis.canvas2d;` | the target that belongs to it ([the list](#targets-and-modules)) |
+| Any other C++ compiler, with C++17 or newer | [iavis.hpp](include/iavis/iavis.hpp), a header-only wrapper in standard C++ | `iavis::iavis` |
+| Any C compiler, with C99 or newer | [iavis.h](include/iavis/iavis.h), a plain C header | `iavis::iavis` |
+
+The modules are the first choice, because [Auxid's validator](https://github.com/auxid-org/auxid-cli) can check the code that uses them. Clang builds them together with your program, so both need the same C++ standard.
+
+The two headers use IAVis as a shared library with a C API, so your compiler and C++ standard don't have to match the ones it was built with. Building that library still takes Clang. The C++ wrapper has the names and classes of the modules, and CI tests it with GCC and Microsoft's `cl`. Use either the modules or the wrapper in one file, not both. For the web there are only the modules. [C and other compilers](#c-and-other-compilers) shows how to install and use it.
 
 ### 3D with Vulkan
 
@@ -293,6 +301,54 @@ python3 examples/serve.py out/build/IAVis-wasm32-emscripten/bin/Release
 ```
 
 Then open `iavis-webgpu-canvas2d.html`, `iavis-webgpu-cube.html` or `iavis-gui.html` at `http://localhost:8000/` in a browser with WebGPU.
+
+## C and other compilers
+
+[iavis.h](include/iavis/iavis.h) is the same API for C99, in a shared library that works with every C and C++ compiler. [iavis.hpp](include/iavis/iavis.hpp) wraps it for C++17, header-only, with the names and classes of the modules.
+
+```bash
+cmake --install out/build/IAVis-x64-linux --config Release --component iavis --prefix <somewhere>
+```
+
+```cmake
+find_package(iavis 0.1 REQUIRED)
+target_link_libraries(my_app PRIVATE iavis::iavis)
+```
+
+```cpp
+#include <iavis/iavis.hpp>
+
+#include <cstdint>
+#include <cstdio>
+#include <utility>
+#include <vector>
+
+int main()
+{
+  iavis::ContextOptions options;
+  options.width = options.height = 256;
+  auto made = iavis::Context::create(options); // without a window, so it draws off-screen
+  if (!made)
+  {
+    std::puts(made.unwrap_err().describe().c_str());
+    return 1;
+  }
+  iavis::Context context = std::move(made).unwrap();
+  context.set_background_color({0.1f, 0.2f, 0.3f});
+
+  auto new_scene = context.create_scene();
+  if (!new_scene)
+    return 1;
+  iavis::Scene scene = std::move(new_scene).unwrap();
+  if (!scene.create_entity(scene.cube_geometry()) || !scene.draw())
+    return 1;
+
+  std::vector<std::uint8_t> picture(256 * 256 * 4);
+  return context.read_screen_into(picture) ? 0 : 1;
+}
+```
+
+The C API has 3D and the 2D canvas. The GUI (`iavis.gui`) is only in the modules.
 
 ## Building and testing
 

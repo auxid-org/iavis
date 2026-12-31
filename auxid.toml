@@ -27,4 +27,9 @@ exclude = [
     "_deps/volk-src/",
     "_deps/vulkan-headers-src/",
     "_deps/vulkanmemoryallocator-src/",
+    # For C, and for C++17 programs without Auxid. The tests use them with every compiler.
+    "include/iavis/iavis.h",
+    "include/iavis/iavis.hpp",
+    "tests/c/",
+    "tests/consumer/",
 ]

@@ -64,6 +64,8 @@ endif ()
 
 include(cmake/find_deps.cmake)
 
+option(IAVis_BUILD_SHARED_C "Build the C API as a shared library, for programs of any compiler" ${IAVis_IS_TOP_LEVEL})
+
 add_subdirectory(src)
 
 if (IAVis_BUILD_TESTS AND IAVis_BUILD_CORE AND NOT EMSCRIPTEN)

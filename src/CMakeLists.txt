@@ -143,3 +143,21 @@ if (IAVis_BUILD_GUI)
         endif ()
     endif ()
 endif ()
+
+# The C API as a shared library, with everything inside. Programs of any C or C++ compiler can use it.
+if(IAVis_BUILD_SHARED_C AND TARGET IAVis AND TARGET IAVisCanvas2D AND NOT EMSCRIPTEN)
+    set(header "${CMAKE_CURRENT_LIST_DIR}/../include/iavis/iavis.h")
+    file(STRINGS "${header}" version_lines REGEX "#define IAVIS_VERSION_(MAJOR|MINOR|PATCH) [0-9]+")
+    string(REGEX MATCHALL "[0-9]+" version "${version_lines}")
+    list(JOIN version "." version)
+
+    auxid_add_c_library(iavis_shared
+        NAME iavis
+        PREFIX iavis_
+        VERSION ${version}
+        SOURCES cpp/iavis_c.cpp
+        INCLUDE_DIR "${CMAKE_CURRENT_LIST_DIR}/../include"
+        HEADERS iavis/iavis.h iavis/iavis.hpp
+        LINK IAVis IAVisCanvas2D IAVisCore IAGHI iamath libauxid
+    )
+endif()

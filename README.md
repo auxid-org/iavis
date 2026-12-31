@@ -26,6 +26,12 @@ IAVis has no stable API yet, so pin a commit. On macOS, only the core library is
 
 ## Quick start
 
+### Linking
+
+IAVis is used through C++ modules: `import iavis;`, `import iavis.gui;` and `import iavis.canvas2d;`. Link with the target that belongs to it ([the list](#targets-and-modules)). That takes Clang 21 or newer (22 on Windows), or Emscripten for the web, with C++20 or newer. Your program and IAVis are built together, so both need the same C++ standard.
+
+IAVis has no headers for other C++ compilers or for C. To use it from there, put the code that needs it into a library of your own with a C API. [Auxid's guide](https://github.com/auxid-org/libauxid/blob/main/docs/C-API.md) shows how.
+
 ### 3D with Vulkan
 
 In a project made with `auxid new`, `auxid add package iavis` is all it takes. Otherwise:
